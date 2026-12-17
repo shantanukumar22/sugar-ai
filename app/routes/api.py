@@ -99,6 +99,7 @@ async def verify_api_key(
             raise HTTPException(status_code=429, detail="Daily request quota exceeded")
 
         request.state.ai_provider = provider
+        request.state.api_key = api_key
         yield settings.API_KEYS[api_key]
 
 @router.post("/ask")
@@ -130,10 +131,7 @@ async def ask_question(
         logger.info(f"RESPONSE - User: {user_info['name']} - Success - Time: {process_time:.2f}s")
         
         # check quota
-        api_key = next(
-            key for key, value in settings.API_KEYS.items()
-            if value['name'] == user_info['name']
-        )
+        api_key = request.state.api_key
         remaining = (
             settings.MAX_DAILY_REQUESTS
             - user_quotas.get(api_key, {}).get("count", 0)
@@ -176,7 +174,7 @@ async def ask_llm(
         logger.info(f"RESPONSE - User: {user_info['name']} - Success - Time: {process_time:.2f}s")
         
         # check quota
-        api_key = next(key for key, value in settings.API_KEYS.items() if value['name'] == user_info['name'])
+        api_key = request.state.api_key
         remaining = settings.MAX_DAILY_REQUESTS - user_quotas.get(api_key, {}).get("count", 0)
         
         return {
@@ -201,7 +199,7 @@ async def ask_llm_prompted(
     client_ip = request.client.host if request else "unknown"
     
     # Check quota first
-    api_key = next(key for key, value in settings.API_KEYS.items() if value['name'] == user_info['name'])
+    api_key = request.state.api_key
     remaining = settings.MAX_DAILY_REQUESTS - user_quotas.get(api_key, {}).get("count", 0)
     
     effective_max_tokens = budget_with_headroom(request_data.max_length, request_data.think)
@@ -347,7 +345,7 @@ async def debug(
         logger.info(f"RESPONSE - User: {user_info['name']} - Success - Time: {process_time:.2f}s")
         
         # check quota
-        api_key = next(key for key, value in settings.API_KEYS.items() if value['name'] == user_info['name'])
+        api_key = request.state.api_key
         remaining = settings.MAX_DAILY_REQUESTS - user_quotas.get(api_key, {}).get("count", 0)
         
         return {
